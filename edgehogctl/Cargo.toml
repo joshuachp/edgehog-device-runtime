@@ -34,7 +34,7 @@ clap = { workspace = true, features = ["derive"] }
 color-eyre.workspace = true
 edgehog.workspace = true
 edgehog-config.workspace = true
-edgehog-store.workspace = true
+edgehog-store = { workspace = true, features = ["containers"] }
 eyre.workspace = true
 hex.workspace = true
 rustls.workspace = true

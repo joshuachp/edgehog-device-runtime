@@ -107,16 +107,18 @@ struct DeviceToServer {
 
 #[derive(Debug, Clone, clap::Subcommand)]
 pub(crate) enum FileTransfer {
+    /// Send a server-to-device file download request
     Download(Download),
+    /// Send a device-to-server file upload request
     Upload(Upload),
     /// List files in the configured file transfer storage directory
     Storage,
-    /// Write to stdout the content of the passed file formatted as a valid
-    /// stream. A valid file transfer stream
-    /// contains a footer and a header as described in [`edgehog_device_runtime::file_transfer::stream`].
+    /// Write a file to stdout formatted as a valid file transfer stream
+    ///
+    /// Prepends the stream header and appends the digest footer required by the
+    /// Edgehog file transfer streaming protocol.
     FormatStream {
-        /// Path of the file that will be converted to valid
-        /// file transfer stream.
+        /// Path of the file that will be converted to a valid file transfer stream
         file: PathBuf,
     },
 }
@@ -203,19 +205,24 @@ fn write_storage_tree(storage: &Path, mut writer: impl Write) -> eyre::Result<()
 pub(crate) struct Download {
     #[command(flatten)]
     astarte: AstarteArgs,
+    /// Archive or compression encoding applied to the transferred file
     #[arg(long)]
     encoding: Option<Encoding>,
+    /// Report transfer progress updates back to Astarte
     #[arg(long)]
     progress: bool,
+    /// Override the reported file size in bytes (defaults to the local file size)
     #[arg(long)]
     file_size: Option<u64>,
+    /// Destination target type on the device
     #[arg(long, default_value_t = Target::Storage)]
     destination_type: Target,
+    /// Destination path or identifier on the device
     #[arg(long)]
     destination: Option<String>,
-    /// Url to download the file from
+    /// URL to download the file from
     url: Url,
-    /// Path of the file on the file system to download
+    /// Path of the local file used to compute digest and default size
     path: PathBuf,
 }
 
@@ -276,15 +283,19 @@ impl Download {
 pub(crate) struct Upload {
     #[command(flatten)]
     astarte: AstarteArgs,
+    /// Archive or compression encoding applied to the transferred file
     #[arg(long)]
     encoding: Option<Encoding>,
+    /// Report transfer progress updates back to Astarte
     #[arg(long)]
     progress: bool,
+    /// Source target type on the device
     #[arg(long, default_value_t)]
     source_type: Target,
+    /// Source path or identifier on the device
     #[arg(long)]
     source: Option<String>,
-    /// Url to upload the file to
+    /// URL to upload the file to
     url: Url,
 }
 

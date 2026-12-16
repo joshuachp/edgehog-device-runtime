@@ -23,7 +23,7 @@ use url::Url;
 
 use crate::config::{DEFAULT_CONFIG_PATHS, EdgehogConfig};
 
-/// Shared Astarte API connection overrides layered on top of the Edgehog configuration.
+// Shared Astarte API connection overrides layered on top of the Edgehog configuration.
 #[derive(Debug, Clone, Default, clap::Args)]
 pub(crate) struct AstarteArgs {
     /// Override the base URL of the Astarte API (defaults to `astarte_device_sdk.pairing_url` from config without the `/pairing` suffix)
@@ -128,15 +128,17 @@ pub(crate) fn append_interface_path(
     interface: &str,
     path: &str,
 ) -> eyre::Result<Url> {
-    base_url
-        .path_segments_mut()
-        .map_err(|()| eyre!("couldn't get the url path {base_url}"))?
-        .push(interface)
-        .extend(
+    {
+        let Ok(mut segments) = base_url.path_segments_mut() else {
+            return Err(eyre!("couldn't get the url path {base_url}"));
+        };
+
+        segments.push(interface).extend(
             path.trim_start_matches('/')
                 .split('/')
                 .filter(|segment| !segment.is_empty()),
         );
+    }
 
     Ok(base_url)
 }

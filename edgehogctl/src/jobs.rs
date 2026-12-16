@@ -25,6 +25,7 @@ use crate::config::EdgehogConfig;
 
 #[derive(Debug, Clone, Copy, Subcommand)]
 pub(crate) enum Jobs {
+    /// List all persistent jobs stored in the device database
     List,
 }
 
