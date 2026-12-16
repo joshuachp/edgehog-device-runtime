@@ -27,20 +27,24 @@ use tracing_subscriber::util::SubscriberInitExt;
 
 use self::astarte::Astarte;
 use self::config::EdgehogConfig;
+use self::containers::Containers;
 use self::file_transfer::FileTransfer;
 use self::jobs::Jobs;
-use self::service::Service;
 use self::ota::Ota;
+use self::service::Service;
 
 mod astarte;
 mod client;
 mod config;
+mod containers;
 mod file_transfer;
 mod jobs;
-mod service;
 mod ota;
+mod service;
 
+/// Local CLI tool to interact with the Edgehog Device Runtime.
 #[derive(Debug, clap::Parser)]
+#[command(version)]
 struct Cli {
     /// Path to the Edgehog device runtime configuration file
     #[arg(short, long, global = true)]
@@ -52,20 +56,25 @@ struct Cli {
 
 #[derive(Debug, Clone, clap::Subcommand)]
 enum Command {
+    /// Interact with Astarte AppEngine APIs
     Astarte {
-        /// Astarte commands
         #[clap(subcommand)]
         command: Astarte,
     },
+    /// Manage container deployments and resources
+    Containers {
+        #[clap(subcommand)]
+        command: Containers,
+    },
+    /// Send and inspect file transfer operations
     #[clap(alias = "ft")]
     FileTransfer {
-        /// Direction of the transfer
         #[clap(subcommand)]
         command: Box<FileTransfer>,
     },
+    /// Inspect persistent runtime jobs in the device database
     #[clap(alias = "j")]
     Jobs {
-        /// Jobs commands
         #[clap(subcommand)]
         command: Jobs,
     },
@@ -75,6 +84,7 @@ enum Command {
         #[clap(subcommand)]
         command: Service,
     },
+    /// Trigger or cancel OTA updates on the device
     Ota {
         /// OTA commands
         #[clap(subcommand)]
@@ -115,13 +125,14 @@ async fn main() -> eyre::Result<()> {
     };
 
     match cli.command {
-    Command::Astarte { command } => command.run(&config).await?,
-    Command::FileTransfer { command } => {
-        command.transfer(&config).await?;
-    }
-    Command::Jobs { command } => command.run(&config).await?,
-    Command::Service { command } => command.run(&config).await?,
-    Command::Ota { command } => command.run(&config).await?,
+        Command::Astarte { command } => command.run(&config).await?,
+        Command::Containers { command } => command.run(&config).await?,
+        Command::FileTransfer { command } => {
+            command.transfer(&config).await?;
+        }
+        Command::Jobs { command } => command.run(&config).await?,
+        Command::Service { command } => command.run(&config).await?,
+        Command::Ota { command } => command.run(&config).await?,
     }
 
     Ok(())
@@ -421,5 +432,115 @@ mod tests {
             cli.command,
             Command::FileTransfer { command } if matches!(*command, FileTransfer::FormatStream { .. })
         ));
+    }
+
+    #[test]
+    fn parse_containers_deployment_cli() {
+        use self::containers::deployment::Deployment;
+
+        let cli = Cli::try_parse_from(["edgehogctl", "containers", "deployment", "list"]).unwrap();
+        assert_eq!(cli.config, None);
+        assert!(matches!(
+            cli.command,
+            Command::Containers {
+                command: Containers::Deployment {
+                    command: Deployment::List
+                }
+            }
+        ));
+
+        let cli = Cli::try_parse_from([
+            "edgehogctl",
+            "-c",
+            "config.toml",
+            "containers",
+            "deployment",
+            "list",
+        ])
+        .unwrap();
+        assert_eq!(cli.config, Some(PathBuf::from("config.toml")));
+        assert!(matches!(
+            cli.command,
+            Command::Containers {
+                command: Containers::Deployment {
+                    command: Deployment::List
+                }
+            }
+        ));
+
+        let cli = Cli::try_parse_from(["edgehogctl", "containers", "deployment", "purge"]).unwrap();
+        assert_eq!(cli.config, None);
+        assert!(matches!(
+            cli.command,
+            Command::Containers {
+                command: Containers::Deployment {
+                    command: Deployment::Purge(_)
+                }
+            }
+        ));
+
+        let cli = Cli::try_parse_from([
+            "edgehogctl",
+            "--config",
+            "config.toml",
+            "containers",
+            "deployment",
+            "purge",
+            "--astarte-url",
+            "http://localhost:4003",
+            "--realm",
+            "prod",
+            "--device-id",
+            "dev-1",
+            "--token",
+            "jwt",
+        ])
+        .unwrap();
+        assert_eq!(cli.config, Some(PathBuf::from("config.toml")));
+        assert!(matches!(
+            cli.command,
+            Command::Containers {
+                command: Containers::Deployment {
+                    command: Deployment::Purge(_)
+                }
+            }
+        ));
+    }
+
+    #[test]
+    fn all_commands_and_args_have_help_messages() {
+        use clap::CommandFactory;
+
+        fn assert_documented(cmd: &clap::Command, path: &str) {
+            assert!(
+                cmd.get_about()
+                    .is_some_and(|s| !s.to_string().trim().is_empty()),
+                "missing about/help description on command `{path}`"
+            );
+
+            for arg in cmd.get_arguments() {
+                if arg.is_hide_set() || matches!(arg.get_id().as_str(), "help" | "version") {
+                    continue;
+                }
+                assert!(
+                    arg.get_help()
+                        .is_some_and(|s| !s.to_string().trim().is_empty()),
+                    "missing help description on arg `{}` of command `{path}`",
+                    arg.get_id()
+                );
+            }
+
+            for sub in cmd.get_subcommands() {
+                if sub.get_name() == "help" {
+                    continue;
+                }
+                let sub_path = format!("{path} {}", sub.get_name());
+                assert_documented(sub, &sub_path);
+            }
+        }
+
+        let cmd = Cli::command();
+        assert_documented(&cmd, "edgehogctl");
+        cmd.debug_assert();
     }
 }

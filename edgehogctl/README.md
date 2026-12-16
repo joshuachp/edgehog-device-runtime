@@ -28,8 +28,8 @@ All commands accept the global `-c, --config <PATH>` option pointing to an Edgeh
 TOML configuration file. If omitted, `edgehogctl` looks for `edgehog-config.toml` in the current
 working directory and then `/etc/edgehog/config.toml` (matching `edgehog-device-runtime`).
 
-Commands that talk to the Astarte AppEngine API (`astarte send-data`, `ota`, and
-`file-transfer download` / `upload`) read `astarte_device_sdk.pairing_url`,
+Commands that talk to the Astarte AppEngine API (`astarte send-data`, `containers deployment purge`,
+`ota`, and `file-transfer download` / `upload`) read `astarte_device_sdk.pairing_url`,
 `astarte_device_sdk.realm`, and `astarte_device_sdk.device_id` from the loaded configuration and
 accept optional CLI overrides layered on top:
 
@@ -100,3 +100,22 @@ edgehogctl ota cancel --astarte-url <URL> --realm <REALM> --device-id <DEVICE_ID
 
 - `--request-id <UUID>` (`ota update` only): optional request UUID; if omitted, a random UUIDv4 is
   generated and logged so it can be reused with `ota cancel`.
+
+## Containers
+
+To list all container deployments stored in `<store_directory>/state.db`:
+
+```bash
+edgehogctl containers deployment list --config <path/to/edgehog-config.toml>
+```
+
+To send an `io.edgehog.devicemanager.apps.DeploymentCommand` (`Delete`) request via Astarte AppEngine
+API for every deployment stored in `<store_directory>/state.db`:
+
+```bash
+# Using the Edgehog device runtime configuration file
+edgehogctl containers deployment purge --config <path/to/edgehog-config.toml>
+
+# With Astarte overrides
+edgehogctl containers deployment purge --config <path/to/edgehog-config.toml> --astarte-url <URL> --realm <REALM> --device-id <DEVICE_ID> --token <TOKEN>
+```
